@@ -1,0 +1,253 @@
+A reusable, server-rendered SEO setup for every new site build. Metadata, social cards, structured data and the sitemap all come from code, not plugins or client-side scripts.
+
+## 1. Key decisions
+
+- `metadataBase` set once, so relative URLs become absolute
+- `title.template` (`%s | Brand`), so pages only supply their own name
+- Next.js Metadata API, so tags are in the server HTML
+- JSON-LD `Organization` + `WebSite` in the root layout, for brand search
+- Dynamic sitemap: static routes from one `SITEMAP_ROUTES` list plus CMS items, so new pages appear automatically
+- Real `updatedAt` as `lastModified`, so crawlers can tell what actually changed
+- Analytics via `next/script` `afterInteractive`, system font only, so nothing blocks rendering
+
+## 2. Feature checklist
+
+- [ ]  Title + template, description, robots meta
+- [ ]  Open Graph + Twitter card
+- [ ]  Favicons + Apple touch icon
+- [ ]  Root canonical
+- [ ]  Canonical on every page
+- [ ]  Schema: `Organization`, `WebSite`
+- [ ]  Sitemap
+- [ ]  `robots.ts`
+- [ ]  hreflang (multilingual sites only)
+- [ ]  Performance: deferred analytics, no external fonts
+
+## 3. File structure
+
+```
+app/
+  layout.tsx      all SEO lives here: metadata, OG, Twitter, icons, JSON-LD, analytics
+  sitemap.ts      /sitemap.xml
+  favicon.ico     picked up automatically
+lib/
+  siteRoutes.ts   SITEMAP_ROUTES (path, priority, changeFrequency)
+public/
+  android-chrome-512x512.png, favicon-16x16.png, favicon-32x32.png, apple-touch-icon.png
+```
+
+## 4. Sitemap
+
+- **Sources:** static routes from `SITEMAP_ROUTES` plus every published CMS or DB item
+- **`lastmod`:** each item's real `updatedAt`; build time only for static pages
+- **Exclude:** drafts, no indexed pages, redirects, admin, staging
+- **Revalidate:** `export const revalidate = 3600`, or on-demand revalidation from a CMS webhook
+- **Large sites:** over 50,000 URLs, split with `generateSitemaps()` into a sitemap index
+- **robots.txt:** allow all, point to `/sitemap.xml`; block everything on staging
+- **Search Console:** submit `/sitemap.xml`
+
+## 5. Per-project changes
+
+- [ ]  Brand defaults: `SITE_URL`, title, description, template
+- [ ]  OG image (1200×630)
+- [ ]  Schema type (`Organization`, `LocalBusiness`, `Person`, etc.) and facts
+- [ ]  Locales: `<html lang>`, hreflang if needed
+- [ ]  `SITEMAP_ROUTES`
+- [ ]  Canonical on each page
+
+## 6. Why this approach
+
+- **Default CMS output:** generic titles, no structured data
+- **Plugins:** heavy, version drift
+- **Client-side tags:** crawlers and social scrapers often miss them
+- **Hand-written tags per page:** inconsistent, pages get forgotten
+
+**Ours:** one config in the root layout, per-page overrides, all rendered on the server.
+
+**Why it's better:**
+
+- Tags are in the server HTML, so search engines and link previews (WhatsApp, LinkedIn, Slack) reliably see them
+- No plugins to install or update
+- Titles and descriptions stay consistent across pages
+- Schema and sitemap come from code, so they stay accurate
+- No extra requests, so pages load faster
+
+**Comparison**
+
+- **Tags seen by Google and link previews:** usual setups often miss them; ours always shows them, built on the server
+- **Titles across pages:** usual setups drift apart; ours use the same format, set once
+- **Business info for Google (schema):** usually missing; ours is included
+- **Upkeep:** usually plugins to update and tags on every page; ours is one file, nothing to update
+- **Speed:** usually extra scripts and fonts; ours adds nothing extra
+
+## 7. Possible improvements
+
+**High priority**
+
+- Set `alternates.canonical` on every page. The root `/` canonical is inherited, so every page points at the homepage.
+- Use a 1200×630 OG image. 512×512 crops badly in `summary_large_image`.
+- Add `robots.ts` with the sitemap reference, and block everything on staging.
+
+**Medium priority**
+
+- Move `SITE_URL` to an env variable. It is hardcoded in both `layout.tsx` and `sitemap.ts`.
+- Use each CMS item's real `updatedAt` for `lastmod`.
+- Use `generateMetadata` and per-page OG images for unique titles, descriptions and share images.
+- Add page-level schema (`BreadcrumbList`, `Article`, `Product`) where it applies.
+
+**Low priority**
+
+- hreflang, only if the site becomes multilingual.
+- Drop `keywords` and sitemap `priority` / `changeFrequency`. Google ignores them, so it is harmless to keep them.
+
+## Reference code
+
+**app/layout.tsx**
+
+```tsx
+import type { Metadata } from "next";
+import Script from "next/script";
+import "./globals.css";
+
+const SITE_URL = "<https://www.example.com>";
+const SITE_NAME = "Brand Name";
+const SITE_TITLE = "Brand Name | Short Tagline";
+const SITE_DESCRIPTION =
+  "One or two sentences describing the business and what it offers.";
+const OG_IMAGE = "/og.png";
+const GA_ID = "G-XXXXXXXXXX";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  keywords: ["keyword one", "keyword two", "keyword three"],
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: SITE_NAME }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  icons: {
+    icon: [
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
+};
+
+const organizationJsonLd = {
+  "@context": "<https://schema.org>",
+  "@type": "Organization",
+  name: SITE_NAME,
+  url: SITE_URL,
+  logo: `${SITE_URL}/logo.png`,
+  description: SITE_DESCRIPTION,
+  foundingDate: "YYYY",
+  sameAs: [
+    "<https://www.instagram.com/your-handle>",
+    "<https://www.linkedin.com/company/your-company>",
+  ],
+  address: [
+    {
+      "@type": "PostalAddress",
+      addressLocality: "City",
+      addressCountry: "IN",
+    },
+  ],
+};
+
+const websiteJsonLd = {
+  "@context": "<https://schema.org>",
+  "@type": "WebSite",
+  name: SITE_NAME,
+  url: SITE_URL,
+  publisher: { "@type": "Organization", name: SITE_NAME },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en">
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(organizationJsonLd),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
+      </head>
+      <body>
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
+          strategy="afterInteractive"
+        />
+        <Script id="google-analytics" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', '${GA_ID}');
+          `}
+        </Script>
+        {children}
+      </body>
+    </html>
+  );
+}
+```
+
+**app/sitemap.ts**
+
+```tsx
+import { MetadataRoute } from "next";
+import { SITEMAP_ROUTES } from "@/lib/siteRoutes";
+import { getDynamicRoutes } from "@/lib/dynamicRoutes";
+
+const baseUrl = "https://www.example.com";
+
+export const revalidate = 3600;
+
+const BUILD_TIME = new Date();
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const staticUrls = SITEMAP_ROUTES.map((route) => ({
+    url: route.path === "/" ? baseUrl : `${baseUrl}${route.path}`,
+    lastModified: BUILD_TIME,
+  }));
+
+  const dynamicRoutes = await getDynamicRoutes();
+  const dynamicUrls = dynamicRoutes.map((route) => ({
+    url: `${baseUrl}${route.path}`,
+    lastModified: new Date(route.updatedAt),
+  }));
+
+  return [...staticUrls, ...dynamicUrls];
+}
+```
