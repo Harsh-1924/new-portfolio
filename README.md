@@ -76,7 +76,7 @@ public/
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "About",           // renders as "About | Brand Name"
+  title: "About", // renders as "About | Brand Name"
   description: "...",
   alternates: { canonical: "/about" },
 };
