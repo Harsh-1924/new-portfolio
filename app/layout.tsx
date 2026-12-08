@@ -1,29 +1,46 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { SITE_URL } from "@/lib/config";
+import { geist } from "@/lib/fonts";
+import LenisProvider from "@/components/ui/LenisProvider";
+import CustomCursor from "@/components/ui/CustomCursor";
 
-// ─── Per-project config ───────────────────────────────────────────────────────
-const SITE_NAME = "Brand Name";
-const SITE_TITLE = "Brand Name | Short Tagline";
+// ─── Site config ──────────────────────────────────────────────────────────────
+const NAME = "Harsh Agarwal";
+const ROLE = "Full-Stack Engineer";
+const SITE_TITLE = `${NAME} | ${ROLE}`;
 const SITE_DESCRIPTION =
-  "One or two sentences describing the business and what it offers.";
-const OG_IMAGE = "/og.png"; // 1200×630 recommended
+  "Harsh Agarwal is a full-stack engineer building websites and web apps with React, Next.js, Node.js and Shopify.";
+const OG_IMAGE = "/og.png"; // 1200×630, put it in /public
+const SOCIALS = [
+  "https://github.com/Harsh-1924",
+  "https://www.linkedin.com/in/harsh50/",
+];
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: SITE_TITLE,
-    template: `%s | ${SITE_NAME}`,
+    template: `%s | ${NAME}`,
   },
   description: SITE_DESCRIPTION,
-  keywords: ["keyword one", "keyword two", "keyword three"],
+  keywords: [
+    "Harsh Agarwal",
+    "software engineer",
+    "full stack developer",
+    "AI developer",
+    "portfolio",
+  ],
+  authors: [{ name: NAME, url: SITE_URL }],
+  creator: NAME,
+  alternates: { canonical: "./" },
   openGraph: {
     type: "website",
     url: SITE_URL,
-    siteName: SITE_NAME,
+    siteName: NAME,
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: SITE_NAME }],
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: SITE_TITLE }],
   },
   twitter: {
     card: "summary_large_image",
@@ -44,39 +61,26 @@ export const metadata: Metadata = {
   },
 };
 
-const organizationJsonLd = {
+const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "Organization",
-  name: SITE_NAME,
-  url: SITE_URL,
-  logo: `${SITE_URL}/logo.png`,
-  description: SITE_DESCRIPTION,
-  foundingDate: "YYYY",
-  telephone: "+91-XXXXXXXXXX",
-  email: "hello@example.com",
-  contactPoint: {
-    "@type": "ContactPoint",
-    telephone: "+91-XXXXXXXXXX",
-    contactType: "customer service",
-    availableLanguage: "English",
-  },
-  sameAs: [
-    "https://www.instagram.com/your-handle",
-    "https://www.linkedin.com/company/your-company",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": `${SITE_URL}/#person`,
+      name: NAME,
+      jobTitle: ROLE,
+      url: SITE_URL,
+      image: new URL("/harsh.png", SITE_URL).toString(),
+      description: SITE_DESCRIPTION,
+      sameAs: SOCIALS,
+    },
+    {
+      "@type": "WebSite",
+      name: SITE_TITLE,
+      url: SITE_URL,
+      publisher: { "@id": `${SITE_URL}/#person` },
+    },
   ],
-  address: {
-    "@type": "PostalAddress",
-    addressLocality: "City",
-    addressCountry: "IN",
-  },
-};
-
-const websiteJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: SITE_NAME,
-  url: SITE_URL,
-  publisher: { "@type": "Organization", name: SITE_NAME },
 };
 
 export default function RootLayout({
@@ -84,19 +88,14 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <head>
+      <body className={`${geist.className} antialiased`}>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(organizationJsonLd),
-          }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
-        />
-      </head>
-      <body>{children}</body>
+        <CustomCursor />
+        <LenisProvider>{children}</LenisProvider>
+      </body>
     </html>
   );
 }
